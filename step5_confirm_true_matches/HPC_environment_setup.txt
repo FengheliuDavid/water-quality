@@ -1,0 +1,134 @@
+https://confluence.som.yale.edu/display/SC/Connecting+to+the+Cluster
+
+connect to vpn:
+access.yale.edu
+
+connect to server:
+ssh fl488@hpc-sms.som.yale.edu
+or:
+go to session-SSH-Advanced SSH settings:
+hpc-sms.som.yale.edu, specify netID, locate private key
+
+
+##############################
+######## virtual env #########
+##############################
+
+# run command interactively
+module avail python
+module load linux-rocky8-zen2/python/3.11.6-gcc-13.2.0-bqvcvo7
+python --version
+
+# the name of the vm is called .venv, it can be whatever you like
+python3 -m venv .venv
+(python -m venv hf_env) # for huggingface
+
+# activate the vm
+source hf_env/bin/activate
+
+##############################
+######### train LLM ##########
+##############################
+
+# install packages
+pip install --upgrade pip
+pip install transformers torch
+pip install -U "huggingface_hub[cli]"
+pip install accelerate
+
+# find a node (this should be before activating the vm)
+sinfo -o "%P %G %D %C %m %f"
+# go to normal partition
+srun --gres=gpu:1 --mem=32G --cpus-per-task=8 --time=02:00:00 --pty bash
+# check GPU
+nvidia-smi
+
+
+# login to hf
+huggingface-cli login
+
+# open python
+python --version
+python3
+
+# download the model to ~/.cache/huggingface/hub
+from transformers import pipeline
+import torch
+
+pipe = pipeline(
+    "text-generation",
+    model="google/gemma-3-12b-it",
+    device_map="cuda:0",           # Try "auto" first; fallback to "cuda:0" if needed
+    torch_dtype=torch.bfloat16
+)
+
+
+
+##############################
+########## RUN JOBS ##########
+##############################
+
+1. interactively:
+module load python
+python test.py
+
+2. batch job:
+test.sh: 
+"""
+#!/bin/bash
+
+#SBATCH -J test
+#SBATCH -t 12:00:00
+#SBATCH --mail-type=ALL
+
+module load python 
+python test.py
+"""
+type commands: 
+dos2unix test.sh
+sbatch test.sh
+squeue --me
+can ssh to the compute node to check the CPU usage:
+ssh <nodeID> 
+htop -u <netID>
+exit
+seff <jobID> to check the completion of job
+
+
+############################
+####### HOW TO RUN R #######
+############################
+
+mkdir -p ~/R/libs
+# in R:
+.libPaths("~/R/libs")
+install.packages("fuzzyjoin", repos = "https://cran.r-project.org", lib = "~/R/libs")
+# make the change persistent:
+cat('.libPaths("~/R/libs")\n', file = "~/.Rprofile", append = TRUE)
+
+
+an R sh:
+#!/bin/bash
+
+#SBATCH -J fuzzy_match
+#SBATCH --mem-per-cpu=1G
+#SBATCH -t 12:00:00
+#SBATCH --mail-type=ALL
+
+module purge
+module load gnu12/12.3.0
+
+Rscript fuzzy_match_utility.R
+
+
+
+
+
+
+
+
+
+
+
+
+
